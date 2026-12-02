@@ -1,0 +1,4 @@
+(sym_lib_table
+  (version 7)
+  (lib (name "Navelect_Board")(type "KiCad")(uri "${KIPRJMOD}/libs/Navelect_Board.kicad_sym")(options "")(descr "Project-specific LCSC parts"))
+)

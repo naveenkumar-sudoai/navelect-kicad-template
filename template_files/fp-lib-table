@@ -1,0 +1,4 @@
+(fp_lib_table
+  (version 7)
+  (lib (name "Navelect_Board")(type "KiCad")(uri "${KIPRJMOD}/libs/Navelect_Board.pretty")(options "")(descr "Project-specific LCSC footprints"))
+)
