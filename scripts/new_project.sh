@@ -1,7 +1,8 @@
 #!/bin/bash
 # Usage: ./new_project.sh <NewProjectName> <DestinationFolder>
 
-TEMPLATE_DIR="$HOME/PROJECTS/navelect-kicad-template/template_files/navelect_template"
+# The correct path where your .kicad_pro and sym-lib-table live
+TEMPLATE_DIR="$HOME/PROJECTS/navelect-kicad-template/template_files"
 PROJECT_NAME=$1
 DEST_DIR=$2
 
@@ -10,13 +11,14 @@ if [ -z "$PROJECT_NAME" ] || [ -z "$DEST_DIR" ]; then
     exit 1
 fi
 
-# Create target folder
+# Create the new folder and copy everything (including libs folder)
 mkdir -p "$DEST_DIR/$PROJECT_NAME"
-
-# Copy template
 cp -r "$TEMPLATE_DIR/"* "$DEST_DIR/$PROJECT_NAME/"
 
-# Rename files
+# Clean up lock/history files from the copy
+rm -rf "$DEST_DIR/$PROJECT_NAME/.history" "$DEST_DIR/$PROJECT_NAME/"*.lck
+
+# Go to the new folder and rename the template files
 cd "$DEST_DIR/$PROJECT_NAME"
 for file in navelect_template.*; do
     if [ -f "$file" ]; then
