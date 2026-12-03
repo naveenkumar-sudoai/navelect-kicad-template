@@ -32,7 +32,7 @@ rm -f "$TARGET/"*.lck "$TARGET/".*.lck
 
 # Add the import script, the parts list and the libs folder
 mkdir -p "$TARGET/scripts" "$TARGET/libs"
-cp "$SCRIPT_DIR/import_lcsc.py" "$TARGET/scripts/"
+cp "$SCRIPT_DIR/"*.py "$TARGET/scripts/"
 [ -f "$TARGET/components.txt" ] || touch "$TARGET/components.txt"
 
 # Rename template files
