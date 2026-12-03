@@ -1,29 +1,47 @@
 #!/bin/bash
-# Usage: ./new_project.sh <NewProjectName> <DestinationFolder>
+# Usage: new_project.sh <NewProjectName> <DestinationFolder>
+set -euo pipefail
 
-# The correct path where your .kicad_pro and sym-lib-table live
-TEMPLATE_DIR="$HOME/PROJECTS/navelect-kicad-template/template_files"
-PROJECT_NAME=$1
-DEST_DIR=$2
+# Template root = parent of the folder this script lives in
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+TEMPLATE_ROOT="$(dirname "$SCRIPT_DIR")"
+TEMPLATE_DIR="$TEMPLATE_ROOT/template_files"
+
+PROJECT_NAME="${1:-}"
+DEST_DIR="${2:-}"
 
 if [ -z "$PROJECT_NAME" ] || [ -z "$DEST_DIR" ]; then
-    echo "Usage: ./new_project.sh <NewProjectName> <DestinationFolder>"
+    echo "Usage: new_project.sh <NewProjectName> <DestinationFolder>"
     exit 1
 fi
 
-# Create the new folder and copy everything (including libs folder)
-mkdir -p "$DEST_DIR/$PROJECT_NAME"
-cp -r "$TEMPLATE_DIR/"* "$DEST_DIR/$PROJECT_NAME/"
+TARGET="$DEST_DIR/$PROJECT_NAME"
 
-# Clean up lock/history files from the copy
-rm -rf "$DEST_DIR/$PROJECT_NAME/.history" "$DEST_DIR/$PROJECT_NAME/"*.lck
+# Check everything before creating anything
+[ -d "$TEMPLATE_DIR" ] || { echo "Error: missing $TEMPLATE_DIR"; exit 1; }
+[ -f "$SCRIPT_DIR/import_lcsc.py" ] || { echo "Error: missing $SCRIPT_DIR/import_lcsc.py"; exit 1; }
+[ ! -e "$TARGET" ] || { echo "Error: $TARGET already exists, not overwriting"; exit 1; }
 
-# Go to the new folder and rename the template files
-cd "$DEST_DIR/$PROJECT_NAME"
+# Copy template files, including hidden ones such as .gitignore
+mkdir -p "$TARGET"
+cp -r "$TEMPLATE_DIR/." "$TARGET/"
+
+# Remove lock/history files from the copy
+rm -rf "$TARGET/.history"
+rm -f "$TARGET/"*.lck "$TARGET/".*.lck
+
+# Add the import script, the parts list and the libs folder
+mkdir -p "$TARGET/scripts" "$TARGET/libs"
+cp "$SCRIPT_DIR/import_lcsc.py" "$TARGET/scripts/"
+[ -f "$TARGET/components.txt" ] || touch "$TARGET/components.txt"
+
+# Rename template files
+cd "$TARGET"
 for file in navelect_template.*; do
     if [ -f "$file" ]; then
         mv "$file" "${file/navelect_template/$PROJECT_NAME}"
     fi
 done
 
-echo "✅ Project '$PROJECT_NAME' created successfully at '$DEST_DIR/$PROJECT_NAME'"
+echo "✅ Project '$PROJECT_NAME' created at '$TARGET'"
+echo "Next: add LCSC numbers to components.txt, then run: python scripts/import_lcsc.py"
