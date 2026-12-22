@@ -4,7 +4,7 @@ A professional, automated KiCad project template optimized for JLCPCB/LCSC compo
 
 ## 🚀 Features
 * **Pre-linked Libraries:** The `sym-lib-table` and `fp-lib-table` are pre-configured with relative paths (`${KIPRJMOD}`), making the template fully portable.
-* **Automated Project Generation:** A bash script clones the template, renames the project files, and sets up the directory structure instantly.
+* **Automated Project Generation:** A bash script copies the template into a new folder, renames the project files, and sets up the directory structure instantly.
 * **LCSC/EasyEDA Automation:** A Python script reads a list of LCSC part numbers and automatically downloads the symbols, footprints, and 3D models directly into the project's `libs/` folder using `easyeda2kicad`.
 * **Paced Import (`slow_import.py`):** Wrapper around `import_lcsc.py` that imports one part at a time, pauses between parts, backs off on HTTP 403/429 blocks, and remembers what's already done in `.imported_parts`.
 
@@ -32,6 +32,7 @@ navelect-kicad-template/
 │   ├── navelect_template.kicad_pro
 │   ├── navelect_template.kicad_sch
 │   ├── navelect_template.kicad_pcb
+│   ├── navelect_template.kicad_prl
 │   ├── sym-lib-table
 │   └── fp-lib-table
 ├── components.txt             # List of LCSC parts to import for the current project
@@ -43,10 +44,11 @@ A generated project looks like this:
 <ProjectName>/
 ├── libs/                      # Navelect_Board.kicad_sym / .pretty / .3dshapes
 ├── scripts/                   # copied import_lcsc.py + slow_import.py
-├── components.txt             # LCSC part numbers, one per line (MUST be at project root)
+├── components.txt             # LCSC part numbers, one per line (project root)
 ├── <ProjectName>.kicad_pro
 ├── <ProjectName>.kicad_sch
 ├── <ProjectName>.kicad_pcb
+├── <ProjectName>.kicad_prl
 ├── sym-lib-table
 └── fp-lib-table
 ```
@@ -62,10 +64,12 @@ Navigate to the folder where you want your new board to live (e.g., `~/PROJECTS/
 ```
 *Example:* `~/PROJECTS/navelect-kicad-template/scripts/new_project.sh 4-switch_buck_boost "$(pwd)"`
 
+*This creates `<ProjectName>/` in the folder you ran it from. The new folder has the renamed KiCad files, its own `scripts/` copy, an empty `components.txt`, and `libs/`. No project is created inside the template repo itself.*
+
 ### Step 2: Add Components
 Open the `components.txt` file **in your new project's root folder**. Paste the LCSC part numbers you need, **one per line**.
 
-> ⚠️ `components.txt` must sit in the project root next to `libs/`. If it ended up inside `scripts/`, move it up first:
+> ⚠️ `components.txt` belongs in the project root next to `libs/`. If it ended up inside `scripts/`, move it up first:
 > ```bash
 > mv scripts/components.txt ./components.txt
 > ```
@@ -77,46 +81,35 @@ C14663
 C381039
 ```
 
-### Step 3: Run the Import Script — FROM THE PROJECT ROOT
+### Step 3: Run the Import Script
+In your terminal, go into the new project folder and run **that project's** copy of the script:
 ```bash
 cd <YourProjectName>
 python scripts/import_lcsc.py
 ```
+The scripts find their project from their own location (the folder above `scripts/`), so they always read that project's `components.txt` and write to its `libs/` folder, even if you start them from somewhere else. If any part fails, the failed parts are listed and the script exits with an error.
 
 For large lists (or if LCSC starts rate-limiting you), use the paced wrapper instead:
 ```bash
-cd <YourProjectName>
 python scripts/slow_import.py
 ```
-`slow_import.py` imports one part at a time, waits between parts (`--delay`, default 15s), backs off on HTTP 403/429, records successes in `.imported_parts`, and restores `components.txt` when done. Useful flags:
+`slow_import.py` imports one part at a time, waits between parts (`--delay`, default 15s), backs off 2 minutes then 10 minutes on HTTP 403/429, records successes in `.imported_parts`, and restores `components.txt` when done. Useful flags:
 ```bash
 python scripts/slow_import.py --start-at C36658   # resume from a part
 python scripts/slow_import.py --delay 20          # slower pacing
 ```
 
 ### Step 4: Open in KiCad
-Open your `.kicad_pro` file. The symbols and footprints will be automatically available in the `Navelect_Board` library. You can place them using the `A` (Add Symbol) or `O` (Add Footprint) hotkeys.
+Open your `.kicad_pro` file. The symbols and footprints will be automatically available in the `Navelect_Board` library. You can place them using the `A` (Add Symbol) or `O` (Add Footprint) hotkeys. If KiCad was already open, reopen the project so the newly imported parts are loaded.
 
 ---
 
-## ⚠️ IMPORTANT: Run scripts from the project root
-
-The Python scripts use **relative paths** (`components.txt`, `libs/`). They resolve against the **current working directory**, not the script's location. So:
-
-* ✅ Correct: `cd <ProjectName> && python scripts/import_lcsc.py`
-* ❌ Wrong: `cd <ProjectName>/scripts && python import_lcsc.py`
-
-If you run from inside `scripts/`, the script will look for `scripts/components.txt` and write footprints to a stray `scripts/libs/` folder instead of the project's `libs/`.
-
-Symptoms you ran it from the wrong directory:
-* `Error: components.txt not found.`
-* A new `scripts/libs/` folder appears.
-* `easyeda2kicad` succeeds but nothing shows up in your KiCad library.
-
-Also note `.imported_parts` and `components.txt.bak` (used by `slow_import.py`) are created in the current working directory — another reason to always run from the project root.
-
-### Known issue (fix planned)
-The scripts should anchor their paths to their own location using `Path(__file__).resolve()` so they work from any directory. This is **not implemented yet** in this version; until then, always run from the project root as shown above. A fixed version will anchor `components.txt`, `libs/`, and `.imported_parts` automatically. (TODO: update `import_lcsc.py` + `slow_import.py` and remove this note.)
+## 🧑‍🔧 Notes & Troubleshooting
+* **`import_lcsc.py` vs `slow_import.py`:** use `import_lcsc.py` for a handful of parts; use `slow_import.py` for larger lists or after a rate-limit block. Both read `<project>/components.txt` and import into `<project>/libs/`.
+* **Working directory:** both scripts anchor paths to the project that contains them, so `components.txt`, `libs/`, `.imported_parts` and `components.txt.bak` all stay in the project root. Running them from the project root remains the recommended habit.
+* **LCSC rate limits (HTTP 403/429):** wait a few minutes and retry with `slow_import.py`; do not run the plain importer in a tight loop.
+* **ERC on LCSC symbols:** EasyEDA/LCSC symbols declare most pins as *Unspecified* and often use custom power names (e.g. `P12V`, `VIN+`). The template pre-tunes ERC so these do not count as errors: symbol-differs-from-library is ignored, Unspecified pin combinations are warnings, and genuine conflicts (e.g. Power Output vs Power Output) remain errors. Pin-type warnings are expected; fix the pin types in the symbol or add an ERC exclusion rather than disabling pin-conflict checking.
+* **Files:** `components.txt`, `libs/`, and the `.kicad_pro` file all live in the project root.
 
 ---
 

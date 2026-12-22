@@ -3,8 +3,22 @@
    python scripts/slow_import.py [--start-at C36658]
 Imports one part at a time, pauses between parts, backs off on HTTP 403/429,
 records successes in .imported_parts and restores components.txt afterwards."""
-import argparse, random, shutil, subprocess, sys, time
+import argparse, os, random, shutil, subprocess, sys, time
 from pathlib import Path
+
+
+def project_root() -> Path:
+    """Return the KiCad project folder that owns this script."""
+    script_dir = Path(__file__).resolve().parent
+    root = script_dir.parent if script_dir.name == "scripts" else script_dir
+    if not any(root.glob("*.kicad_pro")):
+        sys.exit(
+            f"Error: no .kicad_pro found in {root}. Run the copy in <project>/scripts/."
+        )
+    return root
+
+
+os.chdir(project_root())
 
 PARTS, BACKUP, DONE = Path("components.txt"), Path("components.txt.bak"), Path(".imported_parts")
 BACKOFF = [120, 600]          # seconds to wait after a block, then give up
